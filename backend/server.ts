@@ -14,6 +14,7 @@ if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
 }
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(express.json());
 app.use(cors({
   origin: process.env.FRONTEND_URL,
