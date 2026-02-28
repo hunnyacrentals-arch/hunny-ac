@@ -28,7 +28,7 @@ const Navbar: React.FC = () => {
               </div>
               <div>
                 <span className="text-xl font-bold text-blue-900 block leading-none">HUNNY AC</span>
-                <span className="text-xs text-blue-600 font-semibold tracking-widest uppercase">Rentals & Sales</span>
+                <span className="text-xs text-blue-600 font-semibold tracking-widest uppercase">Rentals & Services</span>
               </div>
             </Link>
           </div>
