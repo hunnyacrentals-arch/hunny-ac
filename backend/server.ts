@@ -1,17 +1,19 @@
 import express from 'express';
 import cors from 'cors';
-import nodemailer from 'nodemailer';
 import dotenv from 'dotenv';
 import rateLimit from "express-rate-limit";
+import { Resend } from 'resend';
 
 dotenv.config();
 
-console.log("ENV CHECK:", process.env.EMAIL_USER);
+console.log("ENV CHECK:", process.env.RESEND_API_KEY);
 
-if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-  console.error("❌ EMAIL ENV VARIABLES NOT LOADED");
+if (!process.env.RESEND_API_KEY || !process.env.EMAIL_TO) {
+  console.error("❌ ENV VARIABLES NOT LOADED");
   process.exit(1);
 }
+
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 const app = express();
 app.set('trust proxy', 1);
@@ -24,37 +26,12 @@ app.use(cors({
 
 // Global Rate Limiter (Prevents Spam Attacks)
 const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // max 100 requests per IP per window
+  windowMs: 15 * 60 * 1000,
+  max: 100,
   message: "Too many requests. Please try again later."
 });
 
 app.use('/api', limiter);
-
-/* ==============================
-   EMAIL CONFIGURATION
-================================= */
-
-const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 465,
-  secure: true, // true for 465, false for 587
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS
-  },
-  family: 4
-}as any);
-
-// Verify connection on startup
-transporter.verify((error, success) => {
-  if (error) {
-    console.error("❌ SMTP Connection Failed:");
-    console.error(error);
-  } else {
-    console.log("✅ SMTP Server is ready to send emails");
-  }
-});
 
 /* ==============================
    RENTAL ENQUIRY ROUTE
@@ -70,18 +47,19 @@ app.post('/api/enquiry', async (req, res) => {
       return res.status(400).json({ error: 'All fields are required' });
     }
 
-    const info = await transporter.sendMail({
-      from: process.env.EMAIL_USER,
-      to: process.env.EMAIL_USER,
+    const { error } = await resend.emails.send({
+      from: 'Hunny AC <onboarding@resend.dev>',
+      to: process.env.EMAIL_TO!,
       subject: `New Rental Enquiry from ${name}`,
       text: message
     });
 
-    console.log("✅ Email sent:", info.response);
+    if (error) throw error;
 
+    console.log("✅ Enquiry Email Sent");
     return res.json({ success: true });
 
-  } catch (error) {
+  } catch (error: any) {
     console.error("🔥 FULL EMAIL ERROR:", error);
     return res.status(500).json({
       error: "Failed to send enquiry email",
@@ -103,7 +81,7 @@ app.post('/api/repair', async (req, res) => {
     }
 
     const emailContent = `
- REPAIR SERVICE REQUEST
+REPAIR SERVICE REQUEST
 
 Problem Type: ${issueType}
 Service Type: ${serviceType}
@@ -116,18 +94,19 @@ Additional Details:
 ${message || "No additional details provided"}
     `;
 
-    const info = await transporter.sendMail({
-      from: process.env.EMAIL_USER,
-      to: process.env.EMAIL_USER,
-      subject: `New  Repair Request from ${name}`,
+    const { error } = await resend.emails.send({
+      from: 'Hunny AC <onboarding@resend.dev>',
+      to: process.env.EMAIL_TO!,
+      subject: `New Repair Request from ${name}`,
       text: emailContent
     });
 
-    console.log("✅ Repair Email Sent:", info.response);
+    if (error) throw error;
 
+    console.log("✅ Repair Email Sent");
     return res.json({ success: true });
 
-  } catch (error) {
+  } catch (error: any) {
     console.error("🔥 REPAIR EMAIL ERROR:", error);
     return res.status(500).json({
       error: "Failed to send repair request",
@@ -136,23 +115,13 @@ ${message || "No additional details provided"}
   }
 });
 
-
 /* ==============================
    BUY AC ROUTE
 ================================= */
 
 app.post('/api/buy', async (req, res) => {
   try {
-    const {
-      name,
-      phone,
-      location,
-      brand,
-      type,
-      tonnage,
-      salePrice,
-      warrantyMonths
-    } = req.body;
+    const { name, phone, location, brand, type, tonnage, salePrice, warrantyMonths } = req.body;
 
     if (!name || !phone || !location) {
       return res.status(400).json({ error: "Missing required fields" });
@@ -166,25 +135,25 @@ Brand: ${brand}
 Type: ${type}
 Tonnage: ${tonnage} Ton
 
-
 Customer Details:
 Name: ${name}
 Phone: ${phone}
 Location: ${location}
     `;
 
-    const info = await transporter.sendMail({
-      from: process.env.EMAIL_USER,
-      to: process.env.EMAIL_USER,
+    const { error } = await resend.emails.send({
+      from: 'Hunny AC <onboarding@resend.dev>',
+      to: process.env.EMAIL_TO!,
       subject: `New AC Purchase Request from ${name}`,
       text: emailContent
     });
 
-    console.log("✅ Buy Email Sent:", info.response);
+    if (error) throw error;
 
+    console.log("✅ Buy Email Sent");
     return res.json({ success: true });
 
-  } catch (error) {
+  } catch (error: any) {
     console.error("🔥 BUY EMAIL ERROR:", error);
     return res.status(500).json({
       error: "Failed to send purchase request",
@@ -193,21 +162,13 @@ Location: ${location}
   }
 });
 
-
 /* ==============================
    SELL (BUY-BACK) ROUTE
 ================================= */
 
 app.post('/api/sell', async (req, res) => {
   try {
-    const {
-      name,
-      phone,
-      location,
-      brand,
-      age,
-      condition
-    } = req.body;
+    const { name, phone, location, brand, age, condition } = req.body;
 
     if (!name || !phone || !location || !brand || !age || !condition) {
       return res.status(400).json({ error: "Missing required fields" });
@@ -227,18 +188,19 @@ Phone: ${phone}
 Location: ${location}
     `;
 
-    const info = await transporter.sendMail({
-      from: process.env.EMAIL_USER,
-      to: process.env.EMAIL_USER,
+    const { error } = await resend.emails.send({
+      from: 'Hunny AC <onboarding@resend.dev>',
+      to: process.env.EMAIL_TO!,
       subject: `New AC Sell Request from ${name}`,
       text: emailContent
     });
 
-    console.log("✅ Sell Email Sent:", info.response);
+    if (error) throw error;
 
+    console.log("✅ Sell Email Sent");
     return res.json({ success: true });
 
-  } catch (error) {
+  } catch (error: any) {
     console.error("🔥 SELL EMAIL ERROR:", error);
     return res.status(500).json({
       error: "Failed to send sell request",
@@ -246,12 +208,6 @@ Location: ${location}
     });
   }
 });
-
-
-
-
-
-
 
 /* ==============================
    SERVER
@@ -262,6 +218,7 @@ const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
+
 app.use((err: any, req: any, res: any, next: any) => {
   console.error("GLOBAL ERROR HANDLER:");
   console.error(err);
